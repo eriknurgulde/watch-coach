@@ -1,0 +1,10 @@
+{
+  "name": "Watch Coach",
+  "short_name": "Watch Coach",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#121211",
+  "theme_color": "#121211",
+  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png" }]
+}

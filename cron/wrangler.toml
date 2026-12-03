@@ -1,0 +1,15 @@
+# Scheduled worker for Watch Coach notifications. Deploy from this folder:
+#   npx --yes wrangler@4 deploy
+# Needs the same secret as the Pages project:  npx --yes wrangler@4 secret put VAPID_PRIVATE_JWK
+name = "watch-coach-cron"
+main = "index.js"
+compatibility_date = "2026-11-27"
+workers_dev = false
+
+[triggers]
+crons = ["*/15 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "watchcoach"
+database_id = "YOUR-D1-DATABASE-ID"
