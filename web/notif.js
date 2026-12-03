@@ -7,8 +7,13 @@ const NOTIF_KINDS = [
   ["bedtime", "Bedtime reminder", "30 minutes before your recommended bedtime."],
   ["nudge", "Afternoon nudge", "At 16:00, only if strain, steps, water or protein are well behind."],
   ["weekly", "Sunday summary", "Sunday 19:00: your week's recovery, sleep and new personal bests."],
+  ["stale", "Sync alert", "If no new heart rate has arrived for 5 hours (09:00–23:00)."],
+  ["train", "Training call", "At 10:00: today's planned session and how hard to go, from your recovery."],
+  ["strain", "Strain target reached", "Once you hit the day's strain target, so you don't overdo it."],
+  ["midday", "Midday water and protein", "At 13:00, only if you're well behind on water or protein."],
+  ["checkin", "Check-in reminder", "At 21:00, if you haven't filled in the evening check-in."],
 ];
-const notif = { prefs: { morning: true, bedtime: true, nudge: true, weekly: true }, sub: null, busy: false, ready: false };
+const notif = { prefs: Object.fromEntries(NOTIF_KINDS.map(([k]) => [k, true])), sub: null, busy: false, ready: false };
 try { Object.assign(notif.prefs, JSON.parse(localStorage.getItem("watchcoach.notif") || "{}")); } catch (e) { }
 const isStandalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;

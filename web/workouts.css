@@ -347,3 +347,22 @@
 .pbt .mt{font-size:11px;color:var(--text-muted);line-height:1.35}
 .pbt .nw{position:absolute;top:10px;right:10px;min-height:22px;padding:0 8px;font-size:11px}
 .readout .pbw{flex-basis:100%;font-size:12px}
+
+/* ---- Global workout timer bar (above every tab while a session runs and the overlay is closed) ---- */
+:root{--wkb:calc(var(--sat) + 46px)}
+.wk-bar{position:sticky;top:0;z-index:36;display:flex;align-items:center;gap:10px;width:100%;height:var(--wkb);padding:var(--sat) 16px 0;border:0;border-bottom:1px solid color-mix(in srgb,var(--accent) 60%,transparent);background:var(--accent-bg);color:#fff;font:inherit;text-align:left;cursor:pointer;overflow:hidden;-webkit-tap-highlight-color:transparent}
+.wk-bar .wk-bdot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;animation:wkbp 1.6s ease-in-out infinite}
+.wk-bar .wk-bl{font-size:14px;font-weight:650;color:var(--focus);white-space:nowrap}
+.wk-bar .wk-bn{font-size:26px;line-height:1;font-weight:750;font-variant-numeric:tabular-nums;letter-spacing:.01em;margin-left:auto;color:#fff}
+.wk-bar .wk-bgo{font-size:12px;font-weight:650;color:var(--focus);padding:4px 10px;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 55%,transparent);flex:none}
+.wk-bar .wk-bg{position:absolute;left:0;right:0;bottom:0;height:4px;background:transparent}
+.wk-bar .wk-bg i{display:block;height:100%;width:0;background:var(--accent);transition:width .45s linear}
+.wk-bar.rest{background:#14315f}
+.wk-bar.over{background:var(--warning);color:#1a1200;border-bottom-color:var(--warning);animation:wkbo 1s ease-in-out infinite}
+.wk-bar.over .wk-bl,.wk-bar.over .wk-bn,.wk-bar.over .wk-bgo{color:#1a1200;border-color:#1a120066}
+.wk-bar.over .wk-bdot{background:#1a1200}
+@keyframes wkbp{50%{opacity:.35}}
+@keyframes wkbo{50%{filter:brightness(1.25)}}
+body.wk-bar-on #hdr{top:var(--wkb);padding-top:2px}
+body.wk-bar-on #v-coach.on{min-height:calc(100dvh - var(--hdr-h) - var(--tab-h) - var(--sab) - var(--wkb) - 44px)}
+@media(prefers-reduced-motion:reduce){.wk-bar .wk-bdot,.wk-bar.over{animation:none}.wk-bar .wk-bg i{transition:none}}

@@ -175,8 +175,9 @@ async function data(env, url) {
 
 // ---- status ----------------------------------------------------------------------
 // ---- since: where the Shortcut should start fetching Heart Rate and Steps ----------------
-// Returns local wall time "YYYY-MM-DD HH:MM" = the older of the newest stored heart-rate and step
-// readings, minus a 2 h margin (late or revised writes), never earlier than 2 days ago.
+// Returns ISO 8601 with the local offset, e.g. "2026-12-03T07:51:00+05:00" = the older of the newest
+// stored heart-rate and step readings, minus a 6 h margin (late or revised writes), never earlier than
+// 2 days ago. The explicit offset keeps iOS "Get Dates from Input" from guessing a timezone.
 // The Shortcut uses it as "Start Date is after <since>", so a sync sends ~tens of rows instead of ~800
 // (the per-sample Repeat loop otherwise hits iOS's automation time limit). Each query reads 1 row (PK index).
 async function since(env) {
@@ -185,10 +186,12 @@ async function since(env) {
   const settings = (await getKV(env, "settings")) || {};
   const now = localWall(settings.tz || "Asia/Almaty");
   const known = [h, p].filter(v => v != null);
-  let from = known.length ? Math.min(...known) - 120 : now - 2 * 1440;
+  let from = known.length ? Math.min(...known) - 360 : now - 2 * 1440;
   from = Math.max(from, now - 2 * 1440);
   const t = new Date(from * 60000).toISOString(); // wall minutes are stored as UTC fields
-  return new Response(`${t.slice(0, 10)} ${t.slice(11, 16)}`, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
+  const off = Math.round((now - Date.now() / 60000) / 15) * 15, a = Math.abs(off);
+  const tz = `${off < 0 ? "-" : "+"}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
+  return new Response(`${t.slice(0, 16)}:00${tz}`, { headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" } });
 }
 
 // Counting samples reads every row (D1 bills each one), so the counts are cached in kv

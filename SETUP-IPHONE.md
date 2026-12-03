@@ -15,16 +15,12 @@ You need your **sync key**: it's in `watch-coach/data/sync-key.txt` on the lapto
 ## 2. The "Sync Watch" shortcut
 Keep the part you already built:
 
-0. **Ask the server where to start** (add these three actions at the very top):
-   - **Get Contents of URL** `https://YOUR-PROJECT.pages.dev/api/since`, Method **GET**, Header `Authorization` = `Bearer ` + your sync key (same as step 7).
-   - **Get Dates from Input** → the *Contents of URL*.
-   - **Set Variable** `Since` → the *Dates*.
-1. **Find Health Samples** Heart Rate, **End Date is after `Since`** (tap the date field, pick the `Since` variable) → **Add to Variable** `Samples`
+1. **Find Health Samples** Heart Rate, Start Date is in the last **1** days, Sort by **Start Date**, Order **Latest First**, **Limit on: 200** → **Add to Variable** `Samples`
 2. **Find Health Samples** Resting Heart Rate, last **7** days → **Add to Variable** `Samples`
 3. **Find Health Samples** Sleep, last **3** days → **Add to Variable** `Samples`
-4. **Find Health Samples** Steps, **End Date is after `Since`**, Group by **None** → **Add to Variable** `Samples`
+4. **Find Health Samples** Steps, Start Date is in the last **1** days, Group by **None**, Sort by **Start Date**, Order **Latest First**, **Limit on: 200** → **Add to Variable** `Samples`
    (Not "Day": grouping adds the iPhone's own copy of your steps to the watch's and drops the source, so steps came out about double. Ungrouped samples keep their source, and the app counts only HUAWEI Health.)
-   (Why `Since`: the Repeat in step 5 handles one sample at a time, and a background automation only gets a short time. Sending a whole day (~800 samples, almost all already on the server) made "Sync On Open took too long to run". `Since` is just before the newest reading the server already has, so each sync sends only what's new: usually tens of lines. After a long gap it reaches back at most 2 days.)
+   (Why limits: the Repeat in step 5 handles one sample at a time and iOS cuts a shortcut off after a short time; ~800 lines hung. Ungrouped, Huawei writes heart rate every 3-4 min (~350/day) and ~22 step rows/hour, so the limits keep only the newest ~200 of each, about **11-12 h**. **200 is the ceiling:** it takes ~127 s; 210 already times out. **Sync at least every ~11 h** (e.g. before bed and after waking) or the oldest readings between syncs are lost; raise the limits if you need longer. Re-sent readings are skipped by the server. Don't add a second date filter such as "is after <date variable>": iOS then returns no samples at all (found 2026-12-03). `/api/since` still exists but is unused.)
 5. **Repeat with Each** `Samples` → **Text** `Type|Start Date|End Date|Value|Source` (blue bubbles; both dates Custom `yyMMddHHmm`) → **End Repeat**
 6. **Combine Text**: Repeat Results with **New Lines**
 
@@ -61,6 +57,13 @@ Shortcuts → **Automation** → **+** → **App**.
 6. Tap **Next**. Choose **Run Immediately**. Turn **Notify When Run** off. Tap **Done**.
 
 Why: when you open Huawei Health it pulls data from the watch. 10 seconds later the shortcut syncs, and you see the "Synced…" notification while you're still inside Huawei Health. Running twice is harmless: the server ignores duplicates.
+
+**Automation 3 (timed, so a forgotten sync never leaves a gap):**
+1. Shortcuts → **Automation** → **+** → **Time of Day** → **07:00**, Repeat **Daily** → **Run Immediately**, **Notify When Run** off → **Next**.
+2. Action **Open App** → **Huawei Health** → **Done**. (Not "Run Shortcut": Huawei Health only copies watch data into Apple Health while it's open, so syncing without opening it sends nothing new.)
+3. Repeat for **10:00, 13:00, 16:00, 19:00, 22:00, 00:00** (one automation per time).
+
+Why this works: opening Huawei Health pulls from the watch, Automation 2 (Is Opened → Wait 10 s → Sync Watch) syncs while you're in it, and Automation 1 (Is Closed) syncs again when you leave. Each run has its own time limit, so the open doesn't eat into the sync's ~127 s. iOS can't open apps while the phone is locked, so a run while it's locked does nothing; the next one catches up (limits cover ~11-12 h).
 
 ## 5. The Watch Coach app
 - Safari → open the dashboard link → Share → **Add to Home Screen** (Open as Web App on). If you already have the icon, keep it.
@@ -101,5 +104,5 @@ The **Fuel** tip on Today shows a **target**, plus what you logged if you did th
 - **App says "Sync key rejected":** re-paste the key in Settings.
 - **Heart rate/sleep missing but steps present:** Huawei isn't sharing those with Apple Health. Check Apple **Health → Browse → Heart / Sleep** for today's data from Huawei Health, and the Huawei sharing settings in step 1.
 - **Session review says "waiting for heart rate":** open Huawei Health so the watch syncs, then pull down in the app. Start the watch workout before your first set, so heart rate is measured often.
-- **"Sync On Open took too long to run" / shortcut stuck on "Repeat with each item":** too many samples. Heart Rate and Steps must use **End Date is after `Since`** (steps 0, 1 and 4), and the automation's Wait should be 10 seconds at most.
+- **"Sync On Open took too long to run" / shortcut stuck on "Repeat with each item":** too many samples. Heart Rate and Steps must have **Limit on** (200 each, steps 1 and 4), and the automation's Wait should be 10 seconds at most.
 - **Meal photo says the AI is busy:** try again in a few minutes, or just tap **+20 g** for protein.

@@ -94,7 +94,7 @@ const Workouts = (() => {
   function appWin(s) { return s && s.status === "done" && s.endWall != null && s.endWall > s.startWall ? { s: s.startWall, e: s.endWall, type: "Start to Finish in the app", src: "app" } : null; }
   function winFor(s) { return matchOne(s) || appWin(s); }
   function hasHR(w) { try { return reviewFor(w).readings > 0; } catch (e) { return false; } }
-  function onNewData() { for (const s of doneList()) { try { matchOne(s); } catch (e) { } } if (rev) paintRev(); }
+  function onNewData() { barSync(); for (const s of doneList()) { try { matchOne(s); } catch (e) { } } if (rev) paintRev(); }
   function hrFor(day) { const pts = []; for (const d of [day - 1, day, day + 1]) { const x = C && C.byDay.get(d); if (x) pts.push(...x.raw.hr); } return pts.sort((a, b) => a[0] - b[0]); }
   function reviewFor(w) {
     const day = Math.floor(w.s / D1), Dd = (C && C.byDay.get(day)) || {};
@@ -671,11 +671,11 @@ const Workouts = (() => {
     live = { past: !!(doc.imported && doc.backfill), an: [], hw: [], just: null, el, id, t0: doc.imported ? null : doc.startedAt || (started(doc) ? +id.slice(2) : null), rest: null, saveT: null, wl: null, ei: null, edit: null };
     try { const r = JSON.parse(LSG("wk.rest") || "null"); if (r && r.id === id && r.end > Date.now() - 600000) live.rest = { end: r.end, total: r.total, over: false }; } catch (e) { }
     el.innerHTML = liveHTML(doc); mountIn(el, live.an); el.addEventListener("click", liveClick); el.addEventListener("input", liveInput); el.addEventListener("change", liveChange); el.addEventListener("focusin", liveFocus);
-    LSS("wk.liveOpen", id); wake(); live.tick = setInterval(tick, 500); tick();
+    LSS("wk.liveOpen", id); wake(); live.tick = setInterval(tick, 500); tick(); barSync();
   }
   function closeLive(keepLocked) {
     if (!live) return; clearInterval(live.tick); stopAll(live.an); stopAll(live.hw); flush(); try { live.wl && live.wl.release(); } catch (e) { }
-    live.el.remove(); live = null; LSS("wk.liveOpen", null); if (!keepLocked && !rev) document.body.classList.remove("locked");
+    live.el.remove(); live = null; LSS("wk.liveOpen", null); if (!keepLocked && !rev) document.body.classList.remove("locked"); setTimeout(barSync, 0);
   }
   async function wake() { try { if (!live || !("wakeLock" in navigator) || (live.wl && !live.wl.released)) return; live.wl = await navigator.wakeLock.request("screen"); } catch (e) { } }
   function flush() { if (!live) return; clearTimeout(live.saveT); const d = cur(); if (d) Cloud.put("sessions", live.id, d); }
@@ -688,7 +688,7 @@ const Workouts = (() => {
     const ni = nextIdx(ex); if (!ex.skipped && ni >= 0) return `next: set ${ni + 1} of ${ex.sets.length}`;
     const nx = d.exercises.findIndex(x => !exDone(x)); return nx >= 0 ? "next: " + d.exercises[nx].name : "";
   }
-  function startRest(sec) { if (!live || live.past) return; live.rest = { end: Date.now() + sec * 1000, total: sec, over: false }; LSS("wk.rest", JSON.stringify({ id: live.id, end: live.rest.end, total: sec })); tick(); }
+  function startRest(sec) { if (!live || live.past) return; live.rest = { end: Date.now() + sec * 1000, total: sec, over: false }; LSS("wk.rest", JSON.stringify({ id: live.id, end: live.rest.end, total: sec })); tick(); restShortcut(sec); }
   function endRest() { if (!live) return; live.rest = null; LSS("wk.rest", null); tick(); }
   function tick() {
     if (!live) return; const q = id => live.el.querySelector(id);
@@ -837,6 +837,46 @@ const Workouts = (() => {
     if (actsR.length) t += (t ? "\n" : "") + "Activities: " + actsR.map(x => { let v = null; try { const w = x.watch || appWin(x); v = w && C ? reviewFor(w).strain : null; } catch (e) { } return `${PR.dayIso(sDay(x)).slice(5)} ${x.title} ${durMin(x)}min` + (x.distanceKm > 0 ? ` ${r1(x.distanceKm)}km` : "") + (v != null ? ` strain${v.toFixed(1)}` : ""); }).join(", ");
     return t;
   }
+
+  // ---- Global timer bar: visible on every tab while a started session exists and the overlay is closed. State comes from the store + localStorage (wk.rest), so it survives tab switches and reloads.
+  // Optional iPhone Clock timer (default OFF): needs a Shortcut named "Rest Timer" that takes the seconds as text input.
+  function restShortcut(sec) { try { if (LSG("wk.clockTimer") === "1") location.href = "shortcuts://x-callback-url/run-shortcut?name=Rest%20Timer&input=text&text=" + encodeURIComponent(sec); } catch (e) { } }
+  const bar = { el: null, doc: null, t: null, last: 0, txt: "", num: null, lbl: null, fill: null };
+  function barDoc() { const d = activeOne(); return d && started(d) && !(d.imported && d.backfill) ? d : null; }
+  function barEnsure() {
+    if (bar.el) return;
+    const b = document.createElement("button"); b.type = "button"; b.id = "wkBar"; b.className = "wk-bar"; b.setAttribute("role", "status"); b.setAttribute("aria-label", "Workout timer, tap to return");
+    const dot = document.createElement("i"); dot.className = "wk-bdot"; const l = document.createElement("span"); l.className = "wk-bl"; const n = document.createElement("b"); n.className = "wk-bn"; n.setAttribute("aria-live", "off");
+    const g = document.createElement("span"); g.className = "wk-bg"; const f = document.createElement("i"); g.appendChild(f);
+    const go = document.createElement("span"); go.className = "wk-bgo"; go.textContent = "Open"; go.setAttribute("aria-hidden", "true");
+    b.append(dot, l, n, go, g); bar.el = b; bar.lbl = l; bar.num = n; bar.fill = f;
+    b.addEventListener("click", () => { const d = barDoc(); if (!d) { barSync(); return; } try { const r = JSON.parse(LSG("wk.rest") || "null"); if (r && r.end <= Date.now()) LSS("wk.rest", null); } catch (e) { } openLive(d.id); });
+    const app = document.getElementById("app"); if (app) app.insertBefore(b, app.firstChild); else document.body.prepend(b);
+  }
+  function barSync() {
+    if (live) { barHide(); } else { bar.doc = barDoc(); if (!bar.doc) { barHide(); if (bar.t) { clearInterval(bar.t); bar.t = null; } return; } }
+    if (!bar.t && (bar.doc || live)) bar.t = setInterval(barTick, 500);
+    if (!live && bar.doc) { barEnsure(); bar.last = Date.now(); barTick(); }
+    else if (live && bar.t) { /* overlay shows the timer; keep interval so the bar returns when it closes */ }
+  }
+  function barHide() { if (bar.el) { bar.el.remove(); bar.el = null; } document.body.classList.remove("wk-bar-on"); }
+  function barTick() {
+    if (live) { if (bar.el) barHide(); return; }
+    if (Date.now() - bar.last > 2000) { bar.last = Date.now(); bar.doc = barDoc(); }
+    if (!bar.doc) { barHide(); clearInterval(bar.t); bar.t = null; return; }
+    barEnsure(); document.body.classList.add("wk-bar-on");
+    let r = null; try { r = JSON.parse(LSG("wk.rest") || "null"); } catch (e) { }
+    if (r && r.id !== bar.doc.id) r = null;
+    const d = bar.doc, t0 = d.startedAt || +String(d.id).slice(2) || null, now = Date.now(); let mode, lbl, num, pct = 0;
+    if (r && r.end > now) { mode = "rest"; lbl = "Rest"; num = fmtClock((r.end - now) / 1000); pct = Math.min(100, (r.end - now) / 1000 / Math.max(1, r.total) * 100); }
+    else if (r && now - r.end < 90000) { mode = "over"; lbl = "Rest over, go!"; num = "GO"; }
+    else { if (r) LSS("wk.rest", null); mode = "work"; lbl = "Workout"; num = t0 ? fmtClock((now - t0) / 1000) : "0:00"; }
+    const el = bar.el; if (el.dataset.m !== mode) { el.dataset.m = mode; el.classList.toggle("rest", mode === "rest"); el.classList.toggle("over", mode === "over"); if (mode === "over") buzz(); }
+    if (bar.lbl.textContent !== lbl) bar.lbl.textContent = lbl; if (bar.num.textContent !== num) bar.num.textContent = num; bar.fill.style.width = pct + "%";
+  }
+  (function wireClockToggle() { const c = document.getElementById("st-clock"); if (!c) return; c.checked = LSG("wk.clockTimer") === "1"; c.addEventListener("change", () => LSS("wk.clockTimer", c.checked ? "1" : null)); })();
+  addEventListener("load", () => setTimeout(barSync, 800));
+  addEventListener("pageshow", () => barSync());
 
   addEventListener("load", () => setTimeout(() => { try { const id = LSG("wk.liveOpen"); if (id && !live) openLive(id); } catch (e) { } }, 500));
   function showView(v) { view = v; LSS("wk.view", v); }

@@ -67,10 +67,12 @@ export async function buildSummary(env, settings) {
   const steps = D.steps || 0; todos.push({ id: "steps", h: `Walk ${fmtN(st)} steps`, done: steps >= st, behind: steps < st * .6, detail: `${fmtN(steps)} so far` });
   const minOfDay = ((now % DAY) + DAY) % DAY;
   if (D.sleep && D.need * 60 - D.sleep.asleep > 45 && minOfDay < 15 * 60 && !stale) todos.push({ id: "nap", h: "20-min nap before 15:00", done: false, behind: false, detail: `${dur(D.need * 60 - D.sleep.asleep)} short on sleep` });
+  let goals = null;
   if (settings.weight) {
     const wT = settings.weight * 0.035 + (cur >= 10 ? .5 : 0), pT = Math.round(settings.weight * 2), wv = (intake ? intake.water_ml : 0) / 1000, pv = intake ? intake.protein_g : 0;
     todos.push({ id: "water", h: `Drink ${wT.toFixed(1)} L of water`, done: wv >= wT, behind: wv < wT * .5, detail: `${wv.toFixed(1)} L logged` });
     todos.push({ id: "protein", h: `Eat ${pT} g of protein`, done: pv >= pT, behind: pv < pT * .5, detail: `${Math.round(pv)} g logged` });
+    goals = { water: [+wv.toFixed(1), +wT.toFixed(1)], protein: [Math.round(pv), pT] };
   }
   if (bt != null) todos.push({ id: "bed", h: `In bed by ${hm(bt)}`, done: false, behind: false, detail: `for about ${dur(D.need * 60)} of sleep` });
   return {
@@ -81,7 +83,7 @@ export async function buildSummary(env, settings) {
     rhr: ok(D.rhr) ? Math.round(D.rhr) : null, rhrNormal: Math.round(D.rhrBase.mean), steps: D.steps, stepsTarget: st,
     bedtime: bt != null ? hm(bt) : null, bedtimeMin: bt != null ? ((Math.round(bt) % DAY) + DAY) % DAY : null,
     stress: D.stress && D.stress.avg != null ? +D.stress.avg.toFixed(1) : null, calibrating: !!D.calibrating,
-    todos, _C: C, _D: D,
+    goals, todos, _C: C, _D: D,
   };
 }
 // strip internal fields before sending over the network
